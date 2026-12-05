@@ -1,0 +1,60 @@
+// tb303 style filter envelope control between 0 & 1 values for useful range
+register('acidenv', (x, pat) => pat.lpf(100)
+  .lpenv(x * 9).lps(.2).lpd(.12).lpq(2)
+)
+
+// lpf between 0 and 1
+register('rlpf', (x, pat) => { return pat.lpf(pure(x).mul(12).pow(4)) })
+
+//hpf between 0 and 1
+register('rhpf', (x, pat) => { return pat.hpf(pure(x).mul(12).pow(4)) })
+
+// blockarrange
+window.blockArrange = function (patArr, modifiers = []) {
+  return stack(
+    ...patArr.map(([pat, maskPat]) => {
+      pat = [pat].flat()
+
+      return maskPat.fmap(m => {
+        return stack(...pat.map(p => {
+
+          if (m == 0) {
+            return
+          }
+          const ms = m.toString()
+          let newPat = p
+
+          if (ms.includes('R')) {
+            newPat = newPat.restart(1)
+          }
+          if (ms.includes('B')) {
+            newPat = newPat.rev().speed(-1)
+          }
+          modifiers.forEach(([mod, callback]) => {
+            if (mod(ms)) {
+              newPat = callback(newPat)
+            }
+          })
+          return newPat
+        }).filter(Boolean))
+      }).innerJoin()
+    }).flat()
+  )
+}
+
+//sometimesBy => sB
+register('sB', (prob, funct, pat) => pat.sometimesBy(prob, funct))
+
+// scale => sc
+register('sc', (x, pat) => pat.scale(x))
+
+// cmyk [BROKEN]
+register('cmyk', (pat) => pat.color('<cyan magenta yellow black>!16'))
+
+//oneshot
+window.oneshot = register('oneshot', (grid, pat) => {
+  const t = getTime();
+  const qt = Math.ceil(t / grid) * grid;
+  return pat.filterWhen((t) => t >= qt && t < qt + 1);
+});
+
